@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevVid — Відеохостинг для розробників ігор</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
+    body { background: #0f0f13; color: #f1f1f5; min-height: 100vh; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; background: #18181f; border-bottom: 1px solid #2a2a35; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+    .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; cursor: pointer; }
+    .logo-badge { background: #ff3b5c; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 16px; }
+    .search-box { flex: 1; max-width: 440px; display: flex; }
+    .search-box input { width: 100%; padding: 10px 14px; border-radius: 20px; border: 1px solid #323240; background: #0f0f13; color: #fff; outline: none; }
+    .btn { padding: 10px 16px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
+    .btn-primary { background: #ff3b5c; color: #fff; }
+    .btn-secondary { background: #262632; color: #fff; }
+    .user-bar { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: #ff3b5c; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    .empty-state { text-align: center; padding: 80px 20px; background: #18181f; border-radius: 16px; border: 1px dashed #323240; }
+    .layout { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+    @media (max-width: 850px) { .layout { grid-template-columns: 1fr; } }
+    .player-card { background: #18181f; border-radius: 16px; padding: 16px; border: 1px solid #2a2a35; }
+    video { width: 100%; max-height: 460px; background: #000; border-radius: 12px; }
+    .video-title { font-size: 20px; font-weight: 700; margin: 14px 0 8px; }
+    .video-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #2a2a35; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .tag { background: #262632; color: #b8b8cc; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
+    .comments { margin-top: 20px; }
+    .comment-form { display: flex; gap: 10px; margin: 12px 0; }
+    .comment-form input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #323240; background: #0f0f13; color: #fff; }
+    .comment-item { background: #121218; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; }
+    .comment-author { font-weight: 700; font-size: 13px; color: #ff3b5c; margin-bottom: 4px; }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .side-item { display: flex; gap: 12px; background: #18181f; padding: 10px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; }
+    .side-item.active { border-color: #ff3b5c; }
+    .thumb { width: 120px; height: 68px; background: #262632; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ff3b5c; flex-shrink: 0; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #18181f; padding: 24px; border-radius: 16px; width: 100%; max-width: 440px; border: 1px solid #323240; display: flex; flex-direction: column; gap: 12px; }
+    .modal input { padding: 10px; border-radius: 8px; border: 1px solid #323240; background: #0f0f13; color: #fff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" id="logoBtn"><span class="logo-badge">▶</span> DevVid</div>
+    <div class="search-box"><input type="text" id="searchInput" placeholder="Пошук відео та тегів..."></div>
+    <div class="user-bar" id="userBar"></div>
+  </header>
+  <main id="app"></main>
+  <div class="modal-bg" id="authModal">
+    <div class="modal">
+      <h3>Вхід / Створення каналу</h3>
+      <input type="text" id="channelName" placeholder="Назва каналу (напр. gumo GD)">
+      <input type="text" id="channelNick" placeholder="Нікнейм (напр. gumo_gd)">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeAuthBtn">Скасувати</button>
+        <button class="btn btn-primary" id="loginBtn">Увійти</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-bg" id="uploadModal">
+    <div class="modal">
+      <h3>Випустити нове відео</h3>
+      <input type="file" id="videoFile" accept="video/mp4,video/webm,video/quicktime">
+      <input type="text" id="videoTitle" placeholder="Назва відео">
+      <input type="text" id="videoGameUrl" placeholder="Посилання на гру (itch.io)">
+      <input type="text" id="videoTags" placeholder="Теги через кому">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeUploadBtn">Скасувати</button>
+        <button class="btn btn-primary" id="publishBtn">Опублікувати</button>
+      </div>
+    </div>
+  </div>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevVid — Відеохостинг для розробників ігор</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
+    body { background: #0f0f13; color: #f1f1f5; min-height: 100vh; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; background: #18181f; border-bottom: 1px solid #2a2a35; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+    .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; cursor: pointer; }
+    .logo-badge { background: #ff3b5c; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 16px; }
+    .search-box { flex: 1; max-width: 440px; display: flex; }
+    .search-box input { width: 100%; padding: 10px 14px; border-radius: 20px; border: 1px solid #323240; background: #0f0f13; color: #fff; outline: none; }
+    .btn { padding: 10px 16px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
+    .btn-primary { background: #ff3b5c; color: #fff; }
+    .btn-secondary { background: #262632; color: #fff; }
+    .user-bar { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: #ff3b5c; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    .empty-state { text-align: center; padding: 80px 20px; background: #18181f; border-radius: 16px; border: 1px dashed #323240; }
+    .layout { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+    @media (max-width: 850px) { .layout { grid-template-columns: 1fr; } }
+    .player-card { background: #18181f; border-radius: 16px; padding: 16px; border: 1px solid #2a2a35; }
+    video { width: 100%; max-height: 460px; background: #000; border-radius: 12px; }
+    .video-title { font-size: 20px; font-weight: 700; margin: 14px 0 8px; }
+    .video-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #2a2a35; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .tag { background: #262632; color: #b8b8cc; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
+    .comments { margin-top: 20px; }
+    .comment-form { display: flex; gap: 10px; margin: 12px 0; }
+    .comment-form input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #323240; background: #0f0f13; color: #fff; }
+    .comment-item { background: #121218; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; }
+    .comment-author { font-weight: 700; font-size: 13px; color: #ff3b5c; margin-bottom: 4px; }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .side-item { display: flex; gap: 12px; background: #18181f; padding: 10px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; }
+    .side-item.active { border-color: #ff3b5c; }
+    .thumb { width: 120px; height: 68px; background: #262632; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ff3b5c; flex-shrink: 0; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #18181f; padding: 24px; border-radius: 16px; width: 100%; max-width: 440px; border: 1px solid #323240; display: flex; flex-direction: column; gap: 12px; }
+    .modal input { padding: 10px; border-radius: 8px; border: 1px solid #323240; background: #0f0f13; color: #fff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" id="logoBtn"><span class="logo-badge">▶</span> DevVid</div>
+    <div class="search-box"><input type="text" id="searchInput" placeholder="Пошук відео та тегів..."></div>
+    <div class="user-bar" id="userBar"></div>
+  </header>
+  <main id="app"></main>
+  <div class="modal-bg" id="authModal">
+    <div class="modal">
+      <h3>Вхід / Створення каналу</h3>
+      <input type="text" id="channelName" placeholder="Назва каналу (напр. gumo GD)">
+      <input type="text" id="channelNick" placeholder="Нікнейм (напр. gumo_gd)">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeAuthBtn">Скасувати</button>
+        <button class="btn btn-primary" id="loginBtn">Увійти</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-bg" id="uploadModal">
+    <div class="modal">
+      <h3>Випустити нове відео</h3>
+      <input type="file" id="videoFile" accept="video/mp4,video/webm,video/quicktime">
+      <input type="text" id="videoTitle" placeholder="Назва відео">
+      <input type="text" id="videoGameUrl" placeholder="Посилання на гру (itch.io)">
+      <input type="text" id="videoTags" placeholder="Теги через кому">
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeUploadBtn">Скасувати</button>
+        <button class="btn btn-primary" id="publishBtn">Опублікувати</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    var currentUser = JSON.parse(localStorage.getItem("devvid_user") || "null");
+    var videos = [], activeVideoId = null;
+    function el(t, c, txt) { var n = document.createElement(t); if (c) n.className = c; if (txt !== undefined) n.textContent = txt; return n; }
+    function openAuth() { document.getElementById("authModal").classList.add("open"); }
+    function openUpload() { if (!currentUser) return openAuth(); document.getElementById("uploadModal").classList.add("open"); }
+    function closeModals() { document.getElementById("authModal").classList.remove("open"); document.getElementById("uploadModal").classList.remove("open"); }
+    document.getElementById("logoBtn").onclick = render;
+    document.getElementById("searchInput").oninput = render;
+    document.getElementById("closeAuthBtn").onclick = closeModals;
+    document.getElementById("closeUploadBtn").onclick = closeModals;
+    document.getElementById("loginBtn").onclick = function() {
+      currentUser = { name: document.getElementById("channelName").value.trim() || "gumo GD", nick: document.getElementById("channelNick").value.trim().replace("@", "") || "gumo_gd" };
+      localStorage.setItem("devvid_user", JSON.stringify(currentUser)); closeModals(); render();
+    };
+    document.getElementById("publishBtn").onclick = function() {
+      if (!currentUser) return openAuth();
+      var f = document.getElementById("videoFile").files[0], title = document.getElementById("videoTitle").value.trim();
+      if (!f || !title) { alert("Вибери відеофайл і введи назву!"); return; }
+      var vid = { id: Date.now(), title: title, url: URL.createObjectURL(f), gameUrl: document.getElementById("videoGameUrl").value.trim(), tags: document.getElementById("videoTags").value.split(",").map(function(x) { return x.trim(); }).filter(Boolean), author: currentUser.name, nick: currentUser.nick, views: 1, likes: 0, liked: false, comments: [] };
+      videos.unshift(vid); activeVideoId = vid.id;
+      document.getElementById("videoFile").value = ""; document.getElementById("videoTitle").value = ""; document.getElementById("videoGameUrl").value = ""; document.getElementById("videoTags").value = "";
+      closeModals(); render();
+    };
+    function render() {
+      var ub = document.getElementById("userBar"); ub.innerHTML = "";
+      if (currentUser) {
+        var b1 = el("button", "btn btn-primary", "+ Випустити відео"); b1.onclick = openUpload;
+        var b2 = el("button", "btn btn-secondary", "Вийти"); b2.onclick = function() { currentUser = null; localStorage.removeItem("devvid_user"); render(); };
+        ub.append(b1, el("div", "avatar", currentUser.name[0].toUpperCase()), el("span", "", currentUser.name), b2);
+      } else {
+        var b0 = el("button", "btn btn-primary", "Увійти / Створити канал"); b0.onclick = openAuth; ub.append(b0);
+      }
+      var app = document.getElementById("app"); app.innerHTML = "";
+      var q = document.getElementById("searchInput").value.toLowerCase();
+      var list = videos.filter(function(v) { return v.title.toLowerCase().indexOf(q) !== -1 || v.tags.some(function(t) { return t.toLowerCase().indexOf(q) !== -1; }); });
+      if (!list.length) {
+        var em = el("div", "empty-state");
+        em.append(el("h2", "", "Поки що на DevVid немає відео"), el("p", "", currentUser ? "Натисни «+ Випустити відео»!" : "Увійди в акаунт, щоб випустити перше відео."));
+        var cta = el("button", "btn btn-primary", currentUser ? "+ Випустити відео" : "Увійти"); cta.onclick = currentUser ? openUpload : openAuth;
+        em.append(cta); app.append(em); return;
+      }
+      var cur = list.find(function(v) { return v.id === activeVideoId; }) || list[0]; activeVideoId = cur.id;
+      var lay = el("div", "layout"), card = el("div", "player-card");
+      var vEl = document.createElement("video"); vEl.src = cur.url; vEl.controls = true; vEl.autoplay = true;
+      card.append(vEl, el("div", "video-title", cur.title));
+      var meta = el("div", "video-meta"); meta.append(el("div", "", cur.author + " (@" + cur.nick + ") • " + cur.views + " перегл."));
+      var act = el("div", ""); act.style.display = "flex"; act.style.gap = "10px";
+      var lk = el("button", "btn " + (cur.liked ? "btn-primary" : "btn-secondary"), "👍 " + cur.likes);
+      lk.onclick = function() { if (!currentUser) return openAuth(); cur.liked = !cur.liked; cur.likes += cur.liked ? 1 : -1; render(); };
+      act.append(lk);
+      if (cur.gameUrl) { var gl = el("a", "btn btn-primary", "🎮 Грати"); gl.href = cur.gameUrl; gl.target = "_blank"; act.append(gl); }
+      meta.append(act); card.append(meta);
+      var tb = el("div", "tags"); cur.tags.forEach(function(t) { tb.append(el("span", "tag", "#" + t)); }); card.append(tb);
+      var cs = el("div", "comments"); cs.append(el("h4", "", "Коментарі (" + cur.comments.length + ")"));
+      var cf = el("div", "comment-form"), ci = document.createElement("input"); ci.placeholder = currentUser ? "Напиши коментар..." : "Увійди, щоб коментувати";
+      var cb = el("button", "btn btn-primary", "Надіслати");
+      cb.onclick = function() { if (!currentUser) return openAuth(); if (!ci.value.trim()) return; cur.comments.push({ author: currentUser.name, text: ci.value.trim() }); render(); };
+      cf.append(ci, cb); cs.append(cf);
+      cur.comments.forEach(function(c) { var it = el("div", "comment-item"); it.append(el("div", "comment-author", c.author), el("div", "", c.text)); cs.append(it); });
+      card.append(cs);
+      var sb = el("div", "sidebar");
+      list.forEach(function(v) {
+        var si = el("div", "side-item" + (v.id === cur.id ? " active" : ""));
+        si.onclick = function() { activeVideoId = v.id; v.views++; render(); };
+        si.append(el("div", "thumb", "▶ MP4"));
+        var inf = el("div", ""), st = el("div", "", v.title); st.style.fontWeight = "700";
+        inf.append(st, el("div", "", v.author + " • " + v.views + " перегл.")); si.append(inf); sb.append(si);
+      });
+      lay.append(card, sb); app.append(lay);
+    }
+    render();
+  </script>
+</body>
+</html>
